@@ -17,6 +17,7 @@ import '../../staff/ui/presence_alerts_screen.dart';
 import '../../staff/ui/staff_presence_today_screen.dart';
 import '../../discipline/ui/discipline_screen.dart';
 import '../../campus/ui/campus_hub_screen.dart';
+import '../../logistics/ui/logistics_hub_screen.dart';
 import '../../messaging/ui/messaging_screen.dart';
 
 class SurveillantDashboard extends ConsumerStatefulWidget {
@@ -228,6 +229,16 @@ class _SurveillantDashboardState extends ConsumerState<SurveillantDashboard> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => const CampusHubScreen()))),
+            const SizedBox(height: 10),
+            _ActionTile(
+                icon: Icons.warehouse_outlined,
+                title: 'Logistique',
+                subtitle: 'Demandes de matériel et maintenance',
+                color: const Color(0xFF92400E),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const LogisticsHubScreen()))),
             const SizedBox(height: 10),
             _ActionTile(
                 icon: Icons.event_busy_outlined,

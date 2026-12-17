@@ -27,6 +27,9 @@ import '../../staff/ui/staff_presence_today_screen.dart';
 import '../../discipline/ui/discipline_screen.dart';
 import '../../conseil/ui/conseil_board_screen.dart';
 import '../../campus/ui/campus_hub_screen.dart';
+import '../../logistics/ui/logistics_hub_screen.dart';
+import '../../billing/ui/subscription_screen.dart';
+import '../../billing/ui/merchants_screen.dart';
 import '../../sms/ui/sms_credits_screen.dart';
 
 class AdminDashboard extends ConsumerStatefulWidget {
@@ -395,6 +398,38 @@ class _AdminDashboardState extends ConsumerState<AdminDashboard> {
                   MaterialPageRoute(
                       builder: (_) => const CampusHubScreen())),
             ),
+            const SizedBox(height: 10),
+            DashboardTile(
+              icon: Icons.warehouse_outlined,
+              title: 'Logistique',
+              color: const Color(0xFF92400E),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const LogisticsHubScreen())),
+            ),
+            if (auth.isOwner) ...[
+              const SizedBox(height: 10),
+              DashboardTile(
+                icon: Icons.card_membership_outlined,
+                title: 'Abonnement',
+                color: const Color(0xFF1D4ED8),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const SubscriptionScreen())),
+              ),
+              const SizedBox(height: 10),
+              DashboardTile(
+                icon: Icons.account_balance_wallet_outlined,
+                title: 'Comptes Mobile Money',
+                color: const Color(0xFF047857),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const MerchantsScreen())),
+              ),
+            ],
             const SizedBox(height: 10),
             if (auth.isOwner || auth.isDirector || auth.isAccountant) ...[
               DashboardTile(

@@ -19,6 +19,7 @@ import '../../staff/ui/campus_qr_scan_screen.dart';
 import '../../staff/ui/presence_alerts_screen.dart';
 import '../../staff/ui/staff_presence_today_screen.dart';
 import '../../campus/ui/campus_hub_screen.dart';
+import '../../logistics/ui/logistics_hub_screen.dart';
 import '../../sms/ui/sms_credits_screen.dart';
 import '../../messaging/ui/messaging_screen.dart';
 
@@ -351,6 +352,16 @@ class _AccountantDashboardState extends ConsumerState<AccountantDashboard> {
                       context,
                       MaterialPageRoute(
                           builder: (_) => const CampusHubScreen()))),
+              const SizedBox(height: 10),
+              _ActionTile(
+                  icon: Icons.warehouse_outlined,
+                  title: 'Logistique',
+                  subtitle: 'Achats, stocks, flotte et cantine',
+                  color: const Color(0xFF92400E),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const LogisticsHubScreen()))),
             ],
             if (isCashier) ...[
               const SizedBox(height: 16),

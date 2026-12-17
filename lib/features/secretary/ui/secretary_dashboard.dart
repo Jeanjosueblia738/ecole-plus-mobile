@@ -15,6 +15,7 @@ import '../../../shared/widgets/school_year_selector.dart';
 import '../../staff/ui/campus_qr_scan_screen.dart';
 import '../../staff/ui/staff_presence_today_screen.dart';
 import '../../campus/ui/campus_hub_screen.dart';
+import '../../logistics/ui/logistics_hub_screen.dart';
 import '../../conseil/ui/conseil_board_screen.dart';
 import '../../messaging/ui/messaging_screen.dart';
 import '../../../core/utils/school_year.dart';
@@ -241,6 +242,16 @@ class _SecretaryDashboardState extends ConsumerState<SecretaryDashboard> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => const CampusHubScreen()))),
+            const SizedBox(height: 10),
+            _ActionTile(
+                icon: Icons.warehouse_outlined,
+                title: 'Logistique',
+                subtitle: 'Stocks, demandes et cantine',
+                color: const Color(0xFF92400E),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const LogisticsHubScreen()))),
             const SizedBox(height: 10),
             _ActionTile(
                 icon: Icons.groups_3_outlined,

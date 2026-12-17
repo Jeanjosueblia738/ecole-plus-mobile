@@ -20,6 +20,7 @@ import 'teacher_qr_scan_screen.dart';
 import '../../staff/ui/campus_qr_scan_screen.dart';
 import '../../absence/ui/absence_auth_screen.dart';
 import '../../conseil/ui/conseil_board_screen.dart';
+import '../../logistics/ui/logistics_hub_screen.dart';
 
 class TeacherDashboard extends ConsumerStatefulWidget {
   const TeacherDashboard({super.key});
@@ -437,6 +438,16 @@ class _TeacherDashboardState extends ConsumerState<TeacherDashboard> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => const ConseilBoardScreen()))),
+            const SizedBox(height: 10),
+            _ModuleTile(
+                icon: Icons.warehouse_outlined,
+                title: 'Logistique',
+                subtitle: 'Demander du matériel',
+                color: const Color(0xFF92400E),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const LogisticsHubScreen()))),
             const SizedBox(height: 10),
             _ModuleTile(
                 icon: Icons.chat_outlined,
