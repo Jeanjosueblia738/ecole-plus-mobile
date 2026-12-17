@@ -26,6 +26,7 @@ class _DisciplineScreenState extends ConsumerState<DisciplineScreen> {
     UserRole.director,
     UserRole.censor,
     UserRole.surveillant,
+    UserRole.educator,
   };
   static const _canDeleteRoles = {
     UserRole.admin,

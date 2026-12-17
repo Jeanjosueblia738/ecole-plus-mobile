@@ -4,7 +4,8 @@ enum UserRole {
   founder, // FOUNDER
   director, // DIRECTOR
   censor, // CENSOR
-  surveillant, // SURVEILLANT, EDUCATOR
+  surveillant, // SURVEILLANT
+  educator, // EDUCATOR
   secretary, // SECRETARY
   accountant, // ACCOUNTANT
   cashier, // CASHIER
@@ -21,6 +22,7 @@ extension UserRoleLabel on UserRole {
         UserRole.director => 'Directeur',
         UserRole.censor => 'Censeur',
         UserRole.surveillant => 'Surveillant Général',
+        UserRole.educator => 'Éducateur',
         UserRole.secretary => 'Secrétaire',
         UserRole.accountant => 'Comptable',
         UserRole.cashier => 'Caissier',
@@ -48,7 +50,7 @@ extension UserRoleApi on UserRole {
         'DIRECTOR' => UserRole.director,
         'CENSOR' => UserRole.censor,
         'SURVEILLANT' => UserRole.surveillant,
-        'EDUCATOR' => UserRole.surveillant,
+        'EDUCATOR' => UserRole.educator,
         'SECRETARY' => UserRole.secretary,
         'ACCOUNTANT' => UserRole.accountant,
         'CASHIER' => UserRole.cashier,

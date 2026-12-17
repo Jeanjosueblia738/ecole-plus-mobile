@@ -51,6 +51,7 @@ class UserProfile {
         UserRole.director => 'Directeur',
         UserRole.censor => 'Censeur',
         UserRole.surveillant => 'Surveillant Général',
+        UserRole.educator => 'Éducateur',
         UserRole.secretary => 'Secrétaire',
         UserRole.accountant => 'Comptable',
         UserRole.cashier => 'Caissier',

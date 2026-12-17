@@ -26,6 +26,7 @@ class _AbsenceAuthScreenState extends ConsumerState<AbsenceAuthScreen> {
 
   static const _studentValidators = {
     UserRole.surveillant,
+    UserRole.educator,
     UserRole.censor,
   };
   static const _staffValidators = {

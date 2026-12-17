@@ -21,11 +21,17 @@ class LogisticsApiService {
   static Future<List<dynamic>> fleet() => _list('/logistics/fleet');
   static Future<List<dynamic>> canteen() => _list('/logistics/canteen');
 
-  static Future<void> createPurchase(String label, int unitCostXof) async {
+  static Future<List<dynamic>> suppliers() => _list('/logistics/suppliers');
+
+  static Future<void> createPurchase({
+    required List<Map<String, dynamic>> lines,
+    String? supplierId,
+    String? note,
+  }) async {
     await ApiClient.instance.post('/logistics/purchases', data: {
-      'lines': [
-        {'label': label, 'qty': 1, 'unitCostXof': unitCostXof}
-      ],
+      'lines': lines,
+      if (supplierId != null && supplierId.isNotEmpty) 'supplierId': supplierId,
+      if (note != null && note.isNotEmpty) 'note': note,
     });
   }
 
@@ -37,8 +43,8 @@ class LogisticsApiService {
     await ApiClient.instance.post('/logistics/stock', data: {'name': name, 'minQty': minQty});
   }
 
-  static Future<void> moveStock(String id, String type) async {
-    await ApiClient.instance.post('/logistics/stock/$id/move', data: {'type': type, 'qty': 1});
+  static Future<void> moveStock(String id, String type, int qty) async {
+    await ApiClient.instance.post('/logistics/stock/$id/move', data: {'type': type, 'qty': qty});
   }
 
   static Future<void> createRequest(String title) async {
@@ -69,11 +75,11 @@ class LogisticsApiService {
     });
   }
 
-  static Future<void> createIngredient(String name) async {
-    await ApiClient.instance.post('/logistics/canteen', data: {'name': name});
+  static Future<void> createIngredient(String name, [int minQty = 0]) async {
+    await ApiClient.instance.post('/logistics/canteen', data: {'name': name, 'minQty': minQty});
   }
 
-  static Future<void> useIngredient(String id) async {
-    await ApiClient.instance.post('/logistics/canteen/$id/use', data: {'qty': 1});
+  static Future<void> useIngredient(String id, {int qty = 1}) async {
+    await ApiClient.instance.post('/logistics/canteen/$id/use', data: {'qty': qty});
   }
 }

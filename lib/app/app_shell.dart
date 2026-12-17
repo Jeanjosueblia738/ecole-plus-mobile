@@ -8,6 +8,7 @@ import '../features/auth/ui/login_screen.dart';
 import '../features/admin/ui/admin_dashboard.dart';
 import '../features/censor/ui/censor_dashboard.dart';
 import '../features/surveillant/ui/surveillant_dashboard.dart';
+import '../features/educator/ui/educator_dashboard.dart';
 import '../features/accountant/ui/accountant_dashboard.dart';
 import '../features/secretary/ui/secretary_dashboard.dart';
 import '../features/teacher/ui/teacher_dashboard.dart';
@@ -39,6 +40,7 @@ class AppShell extends ConsumerWidget {
       UserRole.director => const AdminDashboard(),
       UserRole.censor => const CensorDashboard(),
       UserRole.surveillant => const SurveillantDashboard(),
+      UserRole.educator => const EducatorDashboard(),
       UserRole.secretary => const SecretaryDashboard(),
       UserRole.accountant => const AccountantDashboard(),
       UserRole.cashier => const AccountantDashboard(),

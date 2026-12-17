@@ -58,6 +58,7 @@ class AuthState {
   bool get isStudent => role == UserRole.student;
   bool get isCensor => role == UserRole.censor;
   bool get isSurveillant => role == UserRole.surveillant;
+  bool get isEducator => role == UserRole.educator;
   bool get isSecretary => role == UserRole.secretary;
   bool get isAccountant => role == UserRole.accountant;
   bool get isCashier => role == UserRole.cashier;
@@ -321,7 +322,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         'DIRECTOR' => UserRole.director,
         'CENSOR' => UserRole.censor,
         'SURVEILLANT' => UserRole.surveillant,
-        'EDUCATOR' => UserRole.surveillant,
+        'EDUCATOR' => UserRole.educator,
         'SECRETARY' => UserRole.secretary,
         'ACCOUNTANT' => UserRole.accountant,
         'CASHIER' => UserRole.cashier,
