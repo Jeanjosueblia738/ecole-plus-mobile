@@ -66,7 +66,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                   items: const [
                     DropdownMenuItem(value: 'STARTER', child: Text('Starter — 15 000 F')),
                     DropdownMenuItem(value: 'PRO', child: Text('Pro — 50 000 F')),
-                    DropdownMenuItem(value: 'GROUP', child: Text('Groupe — 75 000 F')),
+                    DropdownMenuItem(value: 'GROUP', child: Text('Groupe — 125 000 F')),
                   ],
                   onChanged: (v) => setState(() => _plan = v ?? 'PRO'),
                 ),
