@@ -348,7 +348,13 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
     if (row['serial'] != null) parts.add('série ${row['serial']}');
     if (row['holderName'] != null) parts.add('détenteur ${row['holderName']}');
     if (row['location'] != null) parts.add('lieu ${row['location']}');
-    if (row['purchaseValueXof'] != null) parts.add('${row['purchaseValueXof']} F');
+    if (row['purchaseValueXof'] != null) parts.add('valeur ${row['purchaseValueXof']} F');
+    final maintenance = (row['maintenanceCostXof'] as num?)?.toInt() ?? 0;
+    if (maintenance > 0) parts.add('maintenance $maintenance F');
+    final cost = (row['costXof'] as num?)?.toInt() ?? 0;
+    if (row['status'] == 'CLOSED' || cost > 0) {
+      if (row['costXof'] != null) parts.add('coût $cost F');
+    }
     if (row['odometer'] != null) parts.add('${row['odometer']} km');
     final asset = row['asset'];
     if (asset is Map && asset['name'] != null) parts.add('${asset['name']}');
