@@ -508,9 +508,14 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
   Future<void> _addTicket([Map<String, dynamic>? asset]) async {
     final values = await _form('Ticket', [
       (key: 'title', label: 'Panne ou travail', number: false),
-      (key: 'note', label: 'Note', number: false),
-    ], asset == null ? null : {'title': 'Panne : ${asset['name']}', 'note': 'Signalée depuis le patrimoine'});
+      (key: 'note', label: 'Description de la panne', number: false),
+    ], asset == null ? null : {'title': 'Panne : ${asset['name']}', 'note': ''});
     if (values == null || values['title']!.isEmpty) return;
+    if ((values['note'] ?? '').trim().length < 5) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Décrivez la panne')));
+      return;
+    }
     String? assetId = asset == null ? null : '${asset['id']}';
     if (asset == null && _catalog.isNotEmpty && mounted) {
       assetId = await showDialog<String>(
@@ -745,7 +750,7 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
         await _run(() => LogisticsApiService.updateAsset(id, {'isActive': false}));
       case 'close':
         final values = await _form('Clôturer', [
-          (key: 'note', label: 'Note', number: false),
+          (key: 'note', label: 'Résolution (optionnel)', number: false),
           (key: 'costXof', label: 'Coût (FCFA)', number: true),
         ]);
         if (values == null) return;
