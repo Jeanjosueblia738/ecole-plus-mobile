@@ -19,15 +19,9 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
   String? _error;
   String _tab = 'stocks';
   List<dynamic> _rows = [];
-  final _input = TextEditingController();
-  final _extra = TextEditingController();
+  List<dynamic> _catalog = [];
 
-  @override
-  void dispose() {
-    _input.dispose();
-    _extra.dispose();
-    super.dispose();
-  }
+  bool _has(String role, List<String> roles) => roles.contains(role);
 
   String _code(UserRole? role) => switch (role) {
         UserRole.admin => 'ADMIN',
@@ -72,6 +66,21 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
         'cantine': LogisticsApiService.canteen,
       };
       _rows = await map[tab]!();
+      if (tab == 'demandes') {
+        try {
+          _catalog = await LogisticsApiService.stock();
+        } catch (_) {
+          _catalog = [];
+        }
+      } else if (tab == 'maintenance') {
+        try {
+          _catalog = await LogisticsApiService.assets();
+        } catch (_) {
+          _catalog = [];
+        }
+      } else {
+        _catalog = [];
+      }
     } catch (e) {
       _rows = [];
       _error = e is DioException ? dioErrorMessage(e, fallback: 'Chargement impossible') : '$e';
@@ -115,6 +124,46 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
     ctrl.dispose();
     if (qty == null || qty < 1) return null;
     return qty;
+  }
+
+  Future<Map<String, String>?> _form(
+    String title,
+    List<({String key, String label, bool number})> fields, [
+    Map<String, String>? initial,
+  ]) async {
+    final ctrls = {
+      for (final field in fields) field.key: TextEditingController(text: initial?[field.key] ?? ''),
+    };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final field in fields)
+                TextField(
+                  controller: ctrls[field.key],
+                  keyboardType: field.number ? TextInputType.number : TextInputType.text,
+                  inputFormatters: field.number ? [FilteringTextInputFormatter.digitsOnly] : null,
+                  decoration: InputDecoration(labelText: field.label),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Enregistrer')),
+        ],
+      ),
+    );
+    final values = {for (final field in fields) field.key: ctrls[field.key]!.text.trim()};
+    for (final ctrl in ctrls.values) {
+      ctrl.dispose();
+    }
+    if (ok != true) return null;
+    return values;
   }
 
   Future<void> _openPurchase() async {
@@ -255,58 +304,7 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
                     },
                   ),
           ),
-          if (_tab != 'achats')
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Expanded(child: TextField(controller: _input, decoration: const InputDecoration(hintText: 'Libellé', border: OutlineInputBorder()))),
-                  if (_tab == 'stocks' || _tab == 'cantine') ...[
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: 90,
-                      child: TextField(
-                        controller: _extra,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(hintText: 'Seuil', border: OutlineInputBorder()),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () async {
-                      final name = _input.text.trim();
-                      if (name.isEmpty) return;
-                      final extra = int.tryParse(_extra.text) ?? 0;
-                      await _run(() async {
-                        switch (_tab) {
-                          case 'stocks':
-                            await LogisticsApiService.createStock(name, extra);
-                          case 'demandes':
-                            await LogisticsApiService.createRequest(name);
-                          case 'patrimoine':
-                            await LogisticsApiService.createAsset(name);
-                          case 'maintenance':
-                            await LogisticsApiService.createTicket(name);
-                          case 'flotte':
-                            await LogisticsApiService.createFleet(name, extra);
-                          default:
-                            await LogisticsApiService.createIngredient(name, extra);
-                        }
-                      });
-                      _input.clear();
-                      _extra.clear();
-                    },
-                    child: const Text('Ajouter'),
-                  ),
-                ],
-              ),
-            )
-          else if (canCreatePurchase)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: FilledButton(onPressed: _openPurchase, child: const Text('Nouveau bon')),
-            ),
+          _composer(role, canCreatePurchase),
         ],
       ),
     );
@@ -338,13 +336,22 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
     if (row['status'] != null) parts.add('${row['status']}');
     final supplier = row['supplier'];
     if (supplier is Map && supplier['name'] != null) parts.add('${supplier['name']}');
+    if (row['kind'] != null) parts.add(_fleetLabel('${row['kind']}'));
+    if (row['category'] != null) parts.add('${row['category']}');
     if (row['qty'] != null) {
-      parts.add('qté ${row['qty']}');
+      parts.add('qté ${row['qty']}${row['unit'] != null ? ' ${row['unit']}' : ''}');
       if (row['minQty'] != null) parts.add('seuil ${row['minQty']}');
       final min = (row['minQty'] as num?)?.toInt() ?? 0;
       final qty = (row['qty'] as num?)?.toInt() ?? 0;
       if (min > 0 && qty <= min) parts.add('sous le seuil');
     }
+    if (row['serial'] != null) parts.add('série ${row['serial']}');
+    if (row['holderName'] != null) parts.add('détenteur ${row['holderName']}');
+    if (row['location'] != null) parts.add('lieu ${row['location']}');
+    if (row['purchaseValueXof'] != null) parts.add('${row['purchaseValueXof']} F');
+    if (row['odometer'] != null) parts.add('${row['odometer']} km');
+    final asset = row['asset'];
+    if (asset is Map && asset['name'] != null) parts.add('${asset['name']}');
     if (row['totalXof'] != null) parts.add('${row['totalXof']} F');
     final lines = row['lines'];
     if (lines is List) {
@@ -356,55 +363,431 @@ class _LogisticsHubScreenState extends ConsumerState<LogisticsHubScreen> {
     return parts.join(' · ');
   }
 
+  String _fleetLabel(String kind) => switch (kind) {
+        'FUEL' => 'Carburant',
+        'SERVICE' => 'Entretien',
+        'PAPER' => 'Péage',
+        _ => kind,
+      };
+
+  bool _low(Map<String, dynamic> row) {
+    final min = (row['minQty'] as num?)?.toInt() ?? 0;
+    final qty = (row['qty'] as num?)?.toInt() ?? 0;
+    return min > 0 && qty <= min;
+  }
+
+  bool _recentFleet(Map<String, dynamic> row) {
+    final raw = row['createdAt'];
+    if (raw == null) return false;
+    final at = DateTime.tryParse('$raw');
+    if (at == null) return false;
+    return DateTime.now().difference(at) < const Duration(hours: 48);
+  }
+
+  Widget _composer(String role, bool canCreatePurchase) {
+    String? label;
+    VoidCallback? onPressed;
+    if (_tab == 'achats' && canCreatePurchase) {
+      label = 'Nouveau bon';
+      onPressed = _openPurchase;
+    } else if (_tab == 'stocks' && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT', 'SECRETARY'])) {
+      label = 'Ajouter un article';
+      onPressed = () => _addStock();
+    } else if (_tab == 'demandes' && _has(role, ['ADMIN', 'FOUNDER', 'SECRETARY', 'TEACHER', 'SURVEILLANT', 'EDUCATOR'])) {
+      label = 'Nouvelle demande';
+      onPressed = () => _addRequest();
+    } else if (_tab == 'patrimoine' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR'])) {
+      label = 'Ajouter un bien';
+      onPressed = () => _editAsset(null);
+    } else if (_tab == 'maintenance' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR', 'SECRETARY', 'SURVEILLANT', 'EDUCATOR'])) {
+      label = 'Ouvrir un ticket';
+      onPressed = () => _addTicket();
+    } else if (_tab == 'flotte' && _has(role, ['ADMIN', 'FOUNDER', 'SECRETARY'])) {
+      label = 'Noter une dépense';
+      onPressed = () => _editFleet(null);
+    } else if (_tab == 'cantine' && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT', 'SECRETARY'])) {
+      label = 'Ajouter un ingrédient';
+      onPressed = () => _addCanteen();
+    }
+    if (label == null || onPressed == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: SizedBox(width: double.infinity, child: FilledButton(onPressed: onPressed, child: Text(label))),
+    );
+  }
+
+  Future<void> _addStock() async {
+    final values = await _form('Article', [
+      (key: 'name', label: 'Nom', number: false),
+      (key: 'unit', label: 'Unité', number: false),
+      (key: 'minQty', label: 'Seuil d’alerte', number: true),
+    ]);
+    if (values == null || values['name']!.isEmpty) return;
+    await _run(() => LogisticsApiService.createStock(
+          values['name']!,
+          int.tryParse(values['minQty'] ?? '') ?? 0,
+          unit: values['unit'],
+        ));
+  }
+
+  Future<void> _addRequest() async {
+    final values = await _form('Demande', [
+      (key: 'title', label: 'Titre', number: false),
+      (key: 'note', label: 'Note', number: false),
+    ]);
+    if (values == null || values['title']!.isEmpty) return;
+    await _run(() => LogisticsApiService.createRequest(values['title']!, note: values['note']));
+  }
+
+  Future<void> _addCanteen() async {
+    final values = await _form('Ingrédient', [
+      (key: 'name', label: 'Nom', number: false),
+      (key: 'unit', label: 'Unité', number: false),
+      (key: 'minQty', label: 'Seuil d’alerte', number: true),
+    ]);
+    if (values == null || values['name']!.isEmpty) return;
+    await _run(() => LogisticsApiService.createIngredient(
+          values['name']!,
+          int.tryParse(values['minQty'] ?? '') ?? 0,
+          values['unit'],
+        ));
+  }
+
+  Future<void> _editAsset(Map<String, dynamic>? row) async {
+    final values = await _form(
+      row == null ? 'Nouveau bien' : 'Modifier le bien',
+      [
+        (key: 'name', label: 'Nom', number: false),
+        (key: 'category', label: 'Catégorie', number: false),
+        (key: 'location', label: 'Lieu', number: false),
+        (key: 'holderName', label: 'Détenteur', number: false),
+        (key: 'serial', label: 'N° de série', number: false),
+        (key: 'purchaseValueXof', label: 'Valeur (FCFA)', number: true),
+      ],
+      row == null
+          ? null
+          : {
+              'name': '${row['name'] ?? ''}',
+              'category': '${row['category'] ?? ''}',
+              'location': '${row['location'] ?? ''}',
+              'holderName': '${row['holderName'] ?? ''}',
+              'serial': '${row['serial'] ?? ''}',
+              'purchaseValueXof': '${row['purchaseValueXof'] ?? ''}',
+            },
+    );
+    if (values == null || (row == null && values['name']!.isEmpty)) return;
+    final owner = _has(_code(ref.read(authProvider).role), ['ADMIN', 'FOUNDER', 'DIRECTOR']);
+    final data = {
+      if (owner) 'name': values['name'],
+      'category': values['category'],
+      'location': values['location'],
+      'holderName': values['holderName'],
+      'serial': values['serial'],
+      if (owner) 'purchaseValueXof': int.tryParse(values['purchaseValueXof'] ?? '') ?? 0,
+    };
+    if (row == null) {
+      await _run(() => LogisticsApiService.createAsset(
+            name: values['name']!,
+            category: values['category'],
+            location: values['location'],
+            holderName: values['holderName'],
+            serial: values['serial'],
+            purchaseValueXof: int.tryParse(values['purchaseValueXof'] ?? '') ?? 0,
+          ));
+    } else {
+      await _run(() => LogisticsApiService.updateAsset('${row['id']}', data));
+    }
+  }
+
+  Future<void> _addTicket([Map<String, dynamic>? asset]) async {
+    final values = await _form('Ticket', [
+      (key: 'title', label: 'Panne ou travail', number: false),
+      (key: 'note', label: 'Note', number: false),
+    ], asset == null ? null : {'title': 'Panne : ${asset['name']}', 'note': 'Signalée depuis le patrimoine'});
+    if (values == null || values['title']!.isEmpty) return;
+    String? assetId = asset == null ? null : '${asset['id']}';
+    if (asset == null && _catalog.isNotEmpty && mounted) {
+      assetId = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Bien concerné'),
+          children: [
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Aucun')),
+            ..._catalog.map((raw) {
+              final item = Map<String, dynamic>.from(raw as Map);
+              return SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, '${item['id']}'),
+                child: Text('${item['name']}'),
+              );
+            }),
+          ],
+        ),
+      );
+    }
+    await _run(() => LogisticsApiService.createTicket(
+          title: values['title']!,
+          note: values['note'],
+          assetId: assetId,
+        ));
+  }
+
+  Future<void> _editFleet(Map<String, dynamic>? row) async {
+    var kind = '${row?['kind'] ?? 'FUEL'}';
+    final values = await _form(
+      row == null ? 'Dépense flotte' : 'Corriger',
+      [
+        (key: 'amountXof', label: 'Montant (FCFA)', number: true),
+        (key: 'odometer', label: 'Kilométrage', number: true),
+        (key: 'note', label: 'Note', number: false),
+      ],
+      row == null
+          ? null
+          : {
+              'amountXof': '${row['amountXof'] ?? ''}',
+              'odometer': '${row['odometer'] ?? ''}',
+              'note': '${row['note'] ?? ''}',
+            },
+    );
+    if (values == null) return;
+    if (!mounted) return;
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Type'),
+        children: [
+          for (final entry in const {'FUEL': 'Carburant', 'SERVICE': 'Entretien', 'PAPER': 'Péage'}.entries)
+            SimpleDialogOption(onPressed: () => Navigator.pop(ctx, entry.key), child: Text(entry.value)),
+        ],
+      ),
+    );
+    kind = picked ?? kind;
+    final data = {
+      'kind': kind,
+      'amountXof': int.tryParse(values['amountXof'] ?? '') ?? 0,
+      'odometer': int.tryParse(values['odometer'] ?? ''),
+      'note': values['note'],
+    };
+    if (row == null) {
+      await _run(() => LogisticsApiService.createFleet(
+            kind: kind,
+            note: values['note'],
+            amountXof: int.tryParse(values['amountXof'] ?? '') ?? 0,
+            odometer: int.tryParse(values['odometer'] ?? ''),
+          ));
+    } else {
+      await _run(() => LogisticsApiService.updateFleet('${row['id']}', data));
+    }
+  }
+
+  Future<void> _proposePurchase(Map<String, dynamic> row) async {
+    final min = (row['minQty'] as num?)?.toInt() ?? 0;
+    final qty = (row['qty'] as num?)?.toInt() ?? 0;
+    final suggestion = row['suggestion'];
+    final recommended = suggestion is Map
+        ? (suggestion['recommendedQty'] as num?)?.toInt() ?? 1
+        : (min * 2 - qty).clamp(1, 100000);
+    final supplierId = suggestion is Map ? suggestion['supplierId'] as String? : null;
+    await _run(() => LogisticsApiService.createPurchase(
+          supplierId: supplierId,
+          note: 'Proposition automatique — stock sous le seuil',
+          lines: [
+            {
+              'label': '${row['name']}',
+              'qty': recommended,
+              'unitCostXof': (row['unitCostXof'] as num?)?.toInt() ?? 0,
+            },
+          ],
+        ));
+  }
+
   Widget? _actions(String role, Map<String, dynamic> row) {
     final id = '${row['id']}';
     final status = '${row['status'] ?? ''}';
-    final approve = ['ADMIN', 'FOUNDER', 'DIRECTOR'].contains(role);
-    final receive = ['ADMIN', 'FOUNDER', 'ACCOUNTANT'].contains(role);
-    final move = ['ADMIN', 'FOUNDER', 'ACCOUNTANT', 'SECRETARY'].contains(role);
-    if (_tab == 'achats' && status == 'SUBMITTED' && approve) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(icon: const Icon(Icons.check, color: Colors.green), onPressed: () => _run(() => LogisticsApiService.setPurchase(id, 'APPROVED'))),
-        IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => _run(() => LogisticsApiService.setPurchase(id, 'REJECTED'))),
-      ]);
+    final entries = <PopupMenuEntry<String>>[];
+    void add(String value, String label) => entries.add(PopupMenuItem(value: value, child: Text(label)));
+
+    if (_tab == 'achats' && status == 'SUBMITTED' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR'])) {
+      add('approve', 'Valider');
+      add('reject', 'Rejeter');
     }
-    if (_tab == 'achats' && status == 'APPROVED' && receive) {
-      return IconButton(icon: const Icon(Icons.inventory), onPressed: () => _run(() => LogisticsApiService.setPurchase(id, 'RECEIVED')));
+    if (_tab == 'achats' && status == 'APPROVED' && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT'])) {
+      add('receive', 'Réceptionner');
     }
-    if (_tab == 'stocks' && move) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        IconButton(
-          icon: const Icon(Icons.add),
-          onPressed: () async {
-            final qty = await _askQty('Entrée de stock');
-            if (qty == null) return;
-            await _run(() => LogisticsApiService.moveStock(id, 'IN', qty));
-          },
-        ),
-        IconButton(
-          icon: const Icon(Icons.remove),
-          onPressed: () async {
-            final qty = await _askQty('Sortie de stock');
-            if (qty == null) return;
-            await _run(() => LogisticsApiService.moveStock(id, 'OUT', qty));
-          },
-        ),
-      ]);
+    if (_tab == 'stocks' && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT', 'SECRETARY'])) {
+      add('in', 'Entrée');
+      add('out', 'Sortie');
+      add('edit-stock', 'Modifier');
+      add('retire-stock', 'Retirer');
     }
-    if (_tab == 'cantine' && move) {
-      return IconButton(
-        icon: const Icon(Icons.remove),
-        onPressed: () async {
-          final qty = await _askQty('Sortie cantine');
-          if (qty == null) return;
-          await _run(() => LogisticsApiService.useIngredient(id, qty: qty));
-        },
-      );
+    if (_tab == 'stocks' && _low(row) && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT'])) {
+      add('po', 'Créer le bon proposé');
     }
-    if (_tab == 'maintenance' && status != 'CLOSED' && ['ADMIN', 'FOUNDER'].contains(role)) {
-      return IconButton(icon: const Icon(Icons.task_alt), onPressed: () => _run(() => LogisticsApiService.closeTicket(id)));
+    if (_tab == 'demandes' && status == 'OPEN' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR', 'ACCOUNTANT'])) {
+      add('accept', 'Accepter');
+      add('refuse', 'Refuser');
     }
-    return null;
+    if (_tab == 'demandes' && status == 'APPROVED' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR', 'ACCOUNTANT'])) {
+      add('serve', 'Servie');
+    }
+    if (_tab == 'patrimoine' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR', 'SECRETARY'])) {
+      add('edit-asset', 'Modifier');
+    }
+    if (_tab == 'patrimoine' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR', 'SECRETARY', 'SURVEILLANT', 'EDUCATOR'])) {
+      add('fault', 'Signaler une panne');
+    }
+    if (_tab == 'patrimoine' && _has(role, ['ADMIN', 'FOUNDER', 'DIRECTOR'])) {
+      add('retire-asset', 'Retirer');
+    }
+    if (_tab == 'maintenance' && status != 'CLOSED' && _has(role, ['ADMIN', 'FOUNDER'])) {
+      add('close', 'Clôturer');
+    }
+    if (_tab == 'flotte' && _recentFleet(row) && _has(role, ['ADMIN', 'FOUNDER', 'SECRETARY'])) {
+      add('correct', 'Corriger');
+    }
+    if (_tab == 'cantine' && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT', 'SECRETARY'])) {
+      add('restock', 'Entrée');
+      add('use', 'Utiliser');
+      add('edit-canteen', 'Modifier');
+    }
+    if (_tab == 'cantine' && _low(row) && _has(role, ['ADMIN', 'FOUNDER', 'ACCOUNTANT'])) {
+      add('po', 'Créer le bon proposé');
+    }
+    if (entries.isEmpty) return null;
+    return PopupMenuButton<String>(
+      onSelected: (action) => _onAction(action, row, id),
+      itemBuilder: (_) => entries,
+    );
+  }
+
+  Future<void> _onAction(String action, Map<String, dynamic> row, String id) async {
+    switch (action) {
+      case 'approve':
+        await _run(() => LogisticsApiService.setPurchase(id, 'APPROVED'));
+      case 'reject':
+        await _run(() => LogisticsApiService.setPurchase(id, 'REJECTED'));
+      case 'receive':
+        await _run(() => LogisticsApiService.setPurchase(id, 'RECEIVED'));
+      case 'in':
+        final qty = await _askQty('Entrée de stock');
+        if (qty == null) return;
+        await _run(() => LogisticsApiService.moveStock(id, 'IN', qty));
+      case 'out':
+        final qty = await _askQty('Sortie de stock');
+        if (qty == null) return;
+        await _run(() => LogisticsApiService.moveStock(id, 'OUT', qty));
+      case 'edit-stock':
+        final values = await _form('Modifier l’article', [
+          (key: 'name', label: 'Nom', number: false),
+          (key: 'unit', label: 'Unité', number: false),
+          (key: 'minQty', label: 'Seuil', number: true),
+        ], {
+          'name': '${row['name'] ?? ''}',
+          'unit': '${row['unit'] ?? ''}',
+          'minQty': '${row['minQty'] ?? ''}',
+        });
+        if (values == null || values['name']!.isEmpty) return;
+        await _run(() => LogisticsApiService.updateStock(id, {
+              'name': values['name'],
+              'unit': values['unit'],
+              'minQty': int.tryParse(values['minQty'] ?? '') ?? 0,
+            }));
+      case 'retire-stock':
+        final ok = await _confirm('Retirer « ${row['name']} » du stock ?');
+        if (ok != true) return;
+        await _run(() => LogisticsApiService.updateStock(id, {'isActive': false}));
+      case 'po':
+        await _proposePurchase(row);
+      case 'accept':
+        await _run(() => LogisticsApiService.setRequest(id, 'APPROVED'));
+      case 'refuse':
+        await _run(() => LogisticsApiService.setRequest(id, 'REJECTED'));
+      case 'serve':
+        final qty = await _askQty('Quantité à sortir');
+        if (qty == null) return;
+        String? stockId;
+        if (_catalog.isNotEmpty && mounted) {
+          stockId = await showDialog<String>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: const Text('Article à sortir'),
+              children: [
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Aucun')),
+                ..._catalog.map((raw) {
+                  final item = Map<String, dynamic>.from(raw as Map);
+                  return SimpleDialogOption(
+                    onPressed: () => Navigator.pop(ctx, '${item['id']}'),
+                    child: Text('${item['name']}'),
+                  );
+                }),
+              ],
+            ),
+          );
+        }
+        await _run(() => LogisticsApiService.setRequest(
+              id,
+              'FULFILLED',
+              stockItemId: (stockId == null || stockId.isEmpty) ? null : stockId,
+              qty: (stockId == null || stockId.isEmpty) ? null : qty,
+            ));
+      case 'edit-asset':
+        await _editAsset(row);
+      case 'fault':
+        await _addTicket(row);
+      case 'retire-asset':
+        final ok = await _confirm('Retirer « ${row['name']} » du parc ?');
+        if (ok != true) return;
+        await _run(() => LogisticsApiService.updateAsset(id, {'isActive': false}));
+      case 'close':
+        final values = await _form('Clôturer', [
+          (key: 'note', label: 'Note', number: false),
+          (key: 'costXof', label: 'Coût (FCFA)', number: true),
+        ]);
+        if (values == null) return;
+        await _run(() => LogisticsApiService.closeTicket(
+              id,
+              note: values['note'],
+              costXof: int.tryParse(values['costXof'] ?? '') ?? 0,
+            ));
+      case 'correct':
+        await _editFleet(row);
+      case 'restock':
+        final qty = await _askQty('Entrée cantine');
+        if (qty == null) return;
+        await _run(() => LogisticsApiService.restockIngredient(id, qty: qty));
+      case 'use':
+        final qty = await _askQty('Utiliser');
+        if (qty == null) return;
+        await _run(() => LogisticsApiService.useIngredient(id, qty: qty));
+      case 'edit-canteen':
+        final values = await _form('Modifier', [
+          (key: 'name', label: 'Nom', number: false),
+          (key: 'unit', label: 'Unité', number: false),
+          (key: 'minQty', label: 'Seuil', number: true),
+        ], {
+          'name': '${row['name'] ?? ''}',
+          'unit': '${row['unit'] ?? ''}',
+          'minQty': '${row['minQty'] ?? ''}',
+        });
+        if (values == null || values['name']!.isEmpty) return;
+        await _run(() => LogisticsApiService.updateIngredient(id, {
+              'name': values['name'],
+              'unit': values['unit'],
+              'minQty': int.tryParse(values['minQty'] ?? '') ?? 0,
+            }));
+    }
+  }
+
+  Future<bool?> _confirm(String message) {
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Retirer')),
+        ],
+      ),
+    );
   }
 }
 

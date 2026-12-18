@@ -39,47 +39,109 @@ class LogisticsApiService {
     await ApiClient.instance.patch('/logistics/purchases/$id', data: {'status': status});
   }
 
-  static Future<void> createStock(String name, int minQty) async {
-    await ApiClient.instance.post('/logistics/stock', data: {'name': name, 'minQty': minQty});
+  static Future<void> createStock(String name, int minQty, {String? unit}) async {
+    await ApiClient.instance.post('/logistics/stock', data: {
+      'name': name,
+      'minQty': minQty,
+      if (unit != null && unit.isNotEmpty) 'unit': unit,
+    });
+  }
+
+  static Future<void> updateStock(String id, Map<String, dynamic> data) async {
+    await ApiClient.instance.patch('/logistics/stock/$id', data: data);
   }
 
   static Future<void> moveStock(String id, String type, int qty) async {
     await ApiClient.instance.post('/logistics/stock/$id/move', data: {'type': type, 'qty': qty});
   }
 
-  static Future<void> createRequest(String title) async {
-    await ApiClient.instance.post('/logistics/requests', data: {'title': title});
-  }
-
-  static Future<void> setRequest(String id, String status) async {
-    await ApiClient.instance.patch('/logistics/requests/$id', data: {'status': status});
-  }
-
-  static Future<void> createAsset(String name) async {
-    await ApiClient.instance.post('/logistics/assets', data: {'name': name});
-  }
-
-  static Future<void> createTicket(String title) async {
-    await ApiClient.instance.post('/logistics/maintenance', data: {'title': title});
-  }
-
-  static Future<void> closeTicket(String id) async {
-    await ApiClient.instance.patch('/logistics/maintenance/$id/close', data: {});
-  }
-
-  static Future<void> createFleet(String note, int amount) async {
-    await ApiClient.instance.post('/logistics/fleet', data: {
-      'kind': 'FUEL',
-      'note': note,
-      'amountXof': amount,
+  static Future<void> createRequest(String title, {String? note}) async {
+    await ApiClient.instance.post('/logistics/requests', data: {
+      'title': title,
+      if (note != null && note.isNotEmpty) 'note': note,
     });
   }
 
-  static Future<void> createIngredient(String name, [int minQty = 0]) async {
-    await ApiClient.instance.post('/logistics/canteen', data: {'name': name, 'minQty': minQty});
+  static Future<void> setRequest(String id, String status, {String? stockItemId, int? qty}) async {
+    await ApiClient.instance.patch('/logistics/requests/$id', data: {
+      'status': status,
+      if (stockItemId != null && stockItemId.isNotEmpty) 'stockItemId': stockItemId,
+      if (qty != null) 'qty': qty,
+    });
+  }
+
+  static Future<void> createAsset({
+    required String name,
+    String? category,
+    String? location,
+    String? holderName,
+    String? serial,
+    int? purchaseValueXof,
+  }) async {
+    await ApiClient.instance.post('/logistics/assets', data: {
+      'name': name,
+      if (category != null && category.isNotEmpty) 'category': category,
+      if (location != null && location.isNotEmpty) 'location': location,
+      if (holderName != null && holderName.isNotEmpty) 'holderName': holderName,
+      if (serial != null && serial.isNotEmpty) 'serial': serial,
+      if (purchaseValueXof != null) 'purchaseValueXof': purchaseValueXof,
+    });
+  }
+
+  static Future<void> updateAsset(String id, Map<String, dynamic> data) async {
+    await ApiClient.instance.patch('/logistics/assets/$id', data: data);
+  }
+
+  static Future<void> createTicket({required String title, String? assetId, String? note}) async {
+    await ApiClient.instance.post('/logistics/maintenance', data: {
+      'title': title,
+      if (assetId != null && assetId.isNotEmpty) 'assetId': assetId,
+      if (note != null && note.isNotEmpty) 'note': note,
+    });
+  }
+
+  static Future<void> closeTicket(String id, {String? note, int? costXof}) async {
+    await ApiClient.instance.patch('/logistics/maintenance/$id/close', data: {
+      if (note != null && note.isNotEmpty) 'note': note,
+      if (costXof != null) 'costXof': costXof,
+    });
+  }
+
+  static Future<void> createFleet({
+    required String kind,
+    String? note,
+    int amountXof = 0,
+    int? odometer,
+  }) async {
+    await ApiClient.instance.post('/logistics/fleet', data: {
+      'kind': kind,
+      if (note != null && note.isNotEmpty) 'note': note,
+      'amountXof': amountXof,
+      if (odometer != null) 'odometer': odometer,
+    });
+  }
+
+  static Future<void> updateFleet(String id, Map<String, dynamic> data) async {
+    await ApiClient.instance.patch('/logistics/fleet/$id', data: data);
+  }
+
+  static Future<void> createIngredient(String name, [int minQty = 0, String? unit]) async {
+    await ApiClient.instance.post('/logistics/canteen', data: {
+      'name': name,
+      'minQty': minQty,
+      if (unit != null && unit.isNotEmpty) 'unit': unit,
+    });
+  }
+
+  static Future<void> updateIngredient(String id, Map<String, dynamic> data) async {
+    await ApiClient.instance.patch('/logistics/canteen/$id', data: data);
   }
 
   static Future<void> useIngredient(String id, {int qty = 1}) async {
     await ApiClient.instance.post('/logistics/canteen/$id/use', data: {'qty': qty});
+  }
+
+  static Future<void> restockIngredient(String id, {int qty = 1}) async {
+    await ApiClient.instance.post('/logistics/canteen/$id/restock', data: {'qty': qty});
   }
 }
