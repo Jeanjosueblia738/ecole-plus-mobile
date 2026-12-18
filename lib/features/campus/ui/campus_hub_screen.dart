@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
 import '../../../core/services/campus_api_service.dart';
+import '../../../core/services/students_api_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/dio_error_message.dart';
 
@@ -21,6 +22,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
   String? _error;
   Map<String, dynamic>? _overview;
   List<dynamic> _books = [];
+  List<dynamic> _loans = [];
   List<dynamic> _routes = [];
   List<dynamic> _plans = [];
   bool _busy = false;
@@ -59,14 +61,17 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
         CampusApiService.listBooks(),
         CampusApiService.listRoutes(),
         CampusApiService.listPlans(),
+        CampusApiService.loans(),
       ]);
       _overview = Map<String, dynamic>.from(results[0] as Map);
       _books = results[1] as List<dynamic>;
       _routes = results[2] as List<dynamic>;
       _plans = results[3] as List<dynamic>;
+      _loans = results[4] as List<dynamic>;
     } catch (e) {
       _overview = null;
       _books = [];
+      _loans = [];
       _routes = [];
       _plans = [];
       _error = _errMsg(e, fallback: 'Chargement campus impossible');
@@ -88,6 +93,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
     final titleCtrl = TextEditingController();
     final authorCtrl = TextEditingController();
     final qtyCtrl = TextEditingController(text: '1');
+    final spotCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -109,7 +115,11 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
               TextField(
                 controller: qtyCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Quantité'),
+                decoration: const InputDecoration(labelText: 'Exemplaires'),
+              ),
+              TextField(
+                controller: spotCtrl,
+                decoration: const InputDecoration(labelText: 'Rayon (optionnel)'),
               ),
             ],
           ),
@@ -146,6 +156,8 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
       };
       final author = authorCtrl.text.trim();
       if (author.isNotEmpty) payload['author'] = author;
+      final spot = spotCtrl.text.trim();
+      if (spot.isNotEmpty) payload['location'] = spot;
       await CampusApiService.createBook(payload);
       await _load();
     } catch (e) {
@@ -163,8 +175,10 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
 
   Future<void> _showCreateRoute() async {
     final nameCtrl = TextEditingController();
-    final capacityCtrl = TextEditingController();
-    final feeCtrl = TextEditingController();
+    final vehicleCtrl = TextEditingController();
+    final driverCtrl = TextEditingController();
+    final capacityCtrl = TextEditingController(text: '30');
+    final feeCtrl = TextEditingController(text: '0');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -181,11 +195,17 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                 ),
               ),
               TextField(
+                controller: vehicleCtrl,
+                decoration: const InputDecoration(labelText: 'Véhicule'),
+              ),
+              TextField(
+                controller: driverCtrl,
+                decoration: const InputDecoration(labelText: 'Chauffeur'),
+              ),
+              TextField(
                 controller: capacityCtrl,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Capacité (optionnel)',
-                ),
+                decoration: const InputDecoration(labelText: 'Places'),
               ),
               TextField(
                 controller: feeCtrl,
@@ -228,6 +248,10 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
       if (cap != null) payload['capacity'] = cap;
       final fee = int.tryParse(feeCtrl.text.trim());
       if (fee != null) payload['feeXof'] = fee;
+      final vehicle = vehicleCtrl.text.trim();
+      if (vehicle.isNotEmpty) payload['vehicle'] = vehicle;
+      final driver = driverCtrl.text.trim();
+      if (driver.isNotEmpty) payload['driver'] = driver;
       await CampusApiService.createRoute(payload);
       await _load();
     } catch (e) {
@@ -246,6 +270,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
   Future<void> _showCreatePlan() async {
     final nameCtrl = TextEditingController();
     final feeCtrl = TextEditingController(text: '15000');
+    final mealsCtrl = TextEditingController(text: '5');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -265,8 +290,13 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                 controller: feeCtrl,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Tarif FCFA *',
+                  labelText: 'Tarif FCFA / mois *',
                 ),
+              ),
+              TextField(
+                controller: mealsCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Repas / semaine'),
               ),
             ],
           ),
@@ -300,6 +330,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
       await CampusApiService.createPlan({
         'name': name,
         'feeXof': int.tryParse(feeCtrl.text.trim()) ?? 0,
+        'mealsPerWeek': int.tryParse(mealsCtrl.text.trim()) ?? 5,
       });
       await _load();
     } catch (e) {
@@ -313,6 +344,305 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<Map<String, dynamic>?> _pickStudent() async {
+    List<dynamic> students = [];
+    try {
+      students = await StudentsApiService.getAll();
+    } catch (e) {
+      if (!mounted) return null;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errMsg(e)), backgroundColor: dangerRed),
+      );
+      return null;
+    }
+    if (!mounted) return null;
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Élève'),
+        children: [
+          for (final raw in students)
+            Builder(builder: (context) {
+              final student = Map<String, dynamic>.from(raw as Map);
+              return SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, student),
+                child: Text('${student['lastName']} ${student['firstName']}'),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  String _schoolYear() {
+    final now = DateTime.now();
+    final y = now.month >= 9 ? now.year : now.year - 1;
+    return '$y-${y + 1}';
+  }
+
+  Future<void> _guard(Future<void> Function() work) async {
+    try {
+      await work();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errMsg(e)), backgroundColor: dangerRed),
+      );
+    }
+  }
+
+  Future<Map<String, String>?> _form(
+    String title,
+    List<List<String>> fields,
+  ) async {
+    final ctrls = [
+      for (final field in fields)
+        TextEditingController(text: field.length > 2 ? field[2] : ''),
+    ];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < fields.length; i++)
+                TextField(
+                  controller: ctrls[i],
+                  keyboardType: fields[i][0] == 'title' ||
+                          fields[i][0] == 'name' ||
+                          fields[i][0] == 'author' ||
+                          fields[i][0] == 'location' ||
+                          fields[i][0] == 'vehicle' ||
+                          fields[i][0] == 'driver' ||
+                          fields[i][0] == 'dueAt'
+                      ? TextInputType.text
+                      : TextInputType.number,
+                  decoration: InputDecoration(labelText: fields[i][1]),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return null;
+    return {
+      for (var i = 0; i < fields.length; i++) fields[i][0]: ctrls[i].text.trim(),
+    };
+  }
+
+  Future<void> _bookAction(String action, Map<String, dynamic> book) async {
+    final id = '${book['id']}';
+    if (action == 'retire') {
+      await _guard(() async {
+        await CampusApiService.updateBook(id, {'isActive': false});
+        await _load();
+      });
+      return;
+    }
+    if (action == 'edit') {
+      final values = await _form('Modifier l’ouvrage', [
+        ['title', 'Titre', '${book['title'] ?? ''}'],
+        ['author', 'Auteur', '${book['author'] ?? ''}'],
+        ['quantity', 'Exemplaires', '${book['quantity'] ?? 1}'],
+        ['location', 'Rayon', '${book['location'] ?? ''}'],
+      ]);
+      if (values == null || (values['title'] ?? '').isEmpty) return;
+      await _guard(() async {
+        await CampusApiService.updateBook(id, {
+          'title': values['title'],
+          'author': values['author'],
+          'quantity': int.tryParse(values['quantity'] ?? '') ?? 1,
+          'location': values['location'],
+        });
+        await _load();
+      });
+      return;
+    }
+    final student = await _pickStudent();
+    if (student == null) return;
+    final due = await _form('Date de retour', [
+      ['dueAt', 'AAAA-MM-JJ (optionnel)', ''],
+    ]);
+    if (due == null) return;
+    await _guard(() async {
+      final payload = <String, dynamic>{
+        'itemId': id,
+        'studentId': student['id'],
+      };
+      if ((due['dueAt'] ?? '').isNotEmpty) payload['dueAt'] = due['dueAt'];
+      await CampusApiService.loan(payload);
+      await _load();
+    });
+  }
+
+  Future<void> _showMembers(String kind, String id) async {
+    List<dynamic> rows = [];
+    await _guard(() async {
+      rows = kind == 'route'
+          ? await CampusApiService.assignments(id)
+          : await CampusApiService.subscriptions(id);
+    });
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(kind == 'route' ? 'Élèves inscrits' : 'Abonnés'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: rows.isEmpty
+              ? const Text('Aucun élève')
+              : ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final raw in rows)
+                      Builder(builder: (context) {
+                        final row = Map<String, dynamic>.from(raw as Map);
+                        final student = row['student'] is Map
+                            ? Map<String, dynamic>.from(row['student'] as Map)
+                            : null;
+                        final label = student == null
+                            ? 'Élève'
+                            : '${student['lastName']} ${student['firstName']}';
+                        return ListTile(
+                          title: Text(label),
+                          trailing: TextButton(
+                            onPressed: () async {
+                              Navigator.pop(ctx);
+                              await _guard(() async {
+                                if (kind == 'route') {
+                                  await CampusApiService.unassign('${row['id']}');
+                                } else {
+                                  await CampusApiService.cancelSubscription(
+                                    '${row['id']}',
+                                  );
+                                }
+                                await _load();
+                              });
+                            },
+                            child: Text(kind == 'route' ? 'Retirer' : 'Résilier'),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _routeAction(String action, Map<String, dynamic> route) async {
+    final id = '${route['id']}';
+    if (action == 'members') {
+      await _showMembers('route', id);
+      return;
+    }
+    if (action == 'retire') {
+      await _guard(() async {
+        await CampusApiService.updateRoute(id, {'isActive': false});
+        await _load();
+      });
+      return;
+    }
+    if (action == 'edit') {
+      final values = await _form('Modifier le circuit', [
+        ['name', 'Nom', '${route['name'] ?? ''}'],
+        ['vehicle', 'Véhicule', '${route['vehicle'] ?? ''}'],
+        ['driver', 'Chauffeur', '${route['driver'] ?? ''}'],
+        ['capacity', 'Places', '${route['capacity'] ?? 30}'],
+        ['feeXof', 'Tarif FCFA', '${route['feeXof'] ?? 0}'],
+      ]);
+      if (values == null || (values['name'] ?? '').isEmpty) return;
+      await _guard(() async {
+        await CampusApiService.updateRoute(id, {
+          'name': values['name'],
+          'vehicle': values['vehicle'],
+          'driver': values['driver'],
+          'capacity': int.tryParse(values['capacity'] ?? '') ?? 30,
+          'feeXof': int.tryParse(values['feeXof'] ?? '') ?? 0,
+        });
+        await _load();
+      });
+      return;
+    }
+    final student = await _pickStudent();
+    if (student == null) return;
+    await _guard(() async {
+      await CampusApiService.assign({
+        'routeId': id,
+        'studentId': student['id'],
+        'year': _schoolYear(),
+      });
+      await _load();
+    });
+  }
+
+  Future<void> _planAction(String action, Map<String, dynamic> plan) async {
+    final id = '${plan['id']}';
+    if (action == 'members') {
+      await _showMembers('plan', id);
+      return;
+    }
+    if (action == 'retire') {
+      await _guard(() async {
+        await CampusApiService.updatePlan(id, {'isActive': false});
+        await _load();
+      });
+      return;
+    }
+    if (action == 'edit') {
+      final values = await _form('Modifier la formule', [
+        ['name', 'Libellé', '${plan['name'] ?? ''}'],
+        ['feeXof', 'Tarif FCFA', '${plan['feeXof'] ?? 0}'],
+        ['mealsPerWeek', 'Repas / semaine', '${plan['mealsPerWeek'] ?? 5}'],
+      ]);
+      if (values == null || (values['name'] ?? '').isEmpty) return;
+      await _guard(() async {
+        await CampusApiService.updatePlan(id, {
+          'name': values['name'],
+          'feeXof': int.tryParse(values['feeXof'] ?? '') ?? 0,
+          'mealsPerWeek': int.tryParse(values['mealsPerWeek'] ?? '') ?? 5,
+        });
+        await _load();
+      });
+      return;
+    }
+    final student = await _pickStudent();
+    if (student == null) return;
+    await _guard(() async {
+      await CampusApiService.subscribe({
+        'planId': id,
+        'studentId': student['id'],
+        'year': _schoolYear(),
+      });
+      await _load();
+    });
+  }
+
+  Future<void> _returnLoan(String id) async {
+    await _guard(() async {
+      await CampusApiService.returnLoan(id);
+      await _load();
+    });
   }
 
   Widget _errorBanner(String msg) {
@@ -447,7 +777,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
   }
 
   Widget _booksList(bool canWrite) {
-    if (_books.isEmpty) {
+    if (_books.isEmpty && _loans.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -463,28 +793,80 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
         ],
       );
     }
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.all(16),
-      itemCount: _books.length,
-      itemBuilder: (_, i) {
-        final b = Map<String, dynamic>.from(_books[i] as Map);
-        final author = b['author']?.toString();
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.menu_book_outlined, color: primaryBlue),
-            title: Text(
-              b['title']?.toString() ?? '—',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              [
-                if (author != null && author.isNotEmpty) author,
-                'Dispo ${b['available'] ?? '—'}/${b['quantity'] ?? '—'}',
-              ].join(' · '),
+      children: [
+        for (final raw in _books)
+          Builder(builder: (context) {
+            final b = Map<String, dynamic>.from(raw as Map);
+            final author = b['author']?.toString();
+            final spot = b['location']?.toString();
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.menu_book_outlined, color: primaryBlue),
+                title: Text(
+                  b['title']?.toString() ?? '—',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  [
+                    if (author != null && author.isNotEmpty) author,
+                    'Dispo ${b['available'] ?? '—'}/${b['quantity'] ?? '—'}',
+                    if (spot != null && spot.isNotEmpty) spot,
+                  ].join(' · '),
+                ),
+                trailing: PopupMenuButton<String>(
+                  onSelected: (action) => _bookAction(action, b),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: 'loan', child: Text('Prêter')),
+                    if (canWrite) ...const [
+                      PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                      PopupMenuItem(value: 'retire', child: Text('Retirer')),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }),
+        if (_loans.isNotEmpty) ...[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 8),
+            child: Text(
+              'Prêts ouverts',
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
-        );
-      },
+          for (final raw in _loans)
+            Builder(builder: (context) {
+              final loan = Map<String, dynamic>.from(raw as Map);
+              final item = loan['item'] is Map
+                  ? Map<String, dynamic>.from(loan['item'] as Map)
+                  : null;
+              final student = loan['student'] is Map
+                  ? Map<String, dynamic>.from(loan['student'] as Map)
+                  : null;
+              final due = loan['dueAt']?.toString();
+              final late = due != null &&
+                  DateTime.tryParse(due)?.isBefore(DateTime.now()) == true;
+              return Card(
+                child: ListTile(
+                  title: Text(item?['title']?.toString() ?? 'Ouvrage'),
+                  subtitle: Text(
+                    [
+                      if (student != null)
+                        '${student['lastName']} ${student['firstName']}',
+                      if (late) 'en retard',
+                    ].join(' · '),
+                  ),
+                  trailing: TextButton(
+                    onPressed: () => _returnLoan('${loan['id']}'),
+                    child: const Text('Retour'),
+                  ),
+                ),
+              );
+            }),
+        ],
+      ],
     );
   }
 
@@ -528,6 +910,17 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                 _fmtXof(r['feeXof'] ?? 0),
               ].join(' · '),
             ),
+            trailing: PopupMenuButton<String>(
+              onSelected: (action) => _routeAction(action, r),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'assign', child: Text('Inscrire un élève')),
+                const PopupMenuItem(value: 'members', child: Text('Retirer un élève')),
+                if (canWrite) ...const [
+                  PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                  PopupMenuItem(value: 'retire', child: Text('Retirer')),
+                ],
+              ],
+            ),
           ),
         );
       },
@@ -570,6 +963,17 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                 if (p['mealsPerWeek'] != null)
                   '${p['mealsPerWeek']} repas/sem',
               ].join(' · '),
+            ),
+            trailing: PopupMenuButton<String>(
+              onSelected: (action) => _planAction(action, p),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'subscribe', child: Text('Abonner un élève')),
+                const PopupMenuItem(value: 'members', child: Text('Résilier')),
+                if (canWrite) ...const [
+                  PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                  PopupMenuItem(value: 'retire', child: Text('Retirer')),
+                ],
+              ],
             ),
           ),
         );
