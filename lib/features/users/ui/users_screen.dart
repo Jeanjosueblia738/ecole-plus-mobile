@@ -370,6 +370,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
   bool _showPassword = false;
 
   static const _roles = [
+    ('ADMIN', 'Administrateur'),
+    ('FOUNDER', 'Fondateur'),
     ('DIRECTOR', 'Directeur / Proviseur'),
     ('CENSOR', 'Censeur / Dir. études'),
     ('SURVEILLANT', 'Surveillant Général'),
