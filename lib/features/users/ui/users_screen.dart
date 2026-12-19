@@ -95,9 +95,11 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
   Future<void> _resetPassword(String userId) async {
     final ctrl = TextEditingController();
+    var showPassword = false;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Réinitialiser le mot de passe',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -107,13 +109,17 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: ctrl,
-            obscureText: true,
+            obscureText: !showPassword,
             decoration: InputDecoration(
               hintText: 'Min. 8 caractères',
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              suffixIcon: IconButton(
+                icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setDialog(() => showPassword = !showPassword),
+              ),
             ),
           ),
         ]),
@@ -133,6 +139,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 const Text('Confirmer', style: TextStyle(color: Colors.white)),
           ),
         ],
+        ),
       ),
     );
 
