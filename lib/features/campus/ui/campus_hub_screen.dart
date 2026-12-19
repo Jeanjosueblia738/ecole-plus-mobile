@@ -696,6 +696,11 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
     final canWrite =
         auth.isOwner || auth.isDirector || auth.isSecretary;
     final canWriteCanteen = canWrite || auth.isAccountant;
+    final canOperate = canWrite ||
+        auth.isCensor ||
+        auth.isSurveillant ||
+        auth.isEducator;
+    final canOperateCanteen = canOperate || auth.isAccountant;
 
     VoidCallback? fabAction;
     if (!_loading && !_busy) {
@@ -766,9 +771,9 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                 body: TabBarView(
                   controller: _tabs,
                   children: [
-                    _booksList(canWrite),
-                    _routesList(canWrite),
-                    _plansList(canWriteCanteen),
+                    _booksList(canWrite, canOperate),
+                    _routesList(canWrite, canOperate),
+                    _plansList(canWriteCanteen, canOperateCanteen),
                   ],
                 ),
               ),
@@ -776,7 +781,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
     );
   }
 
-  Widget _booksList(bool canWrite) {
+  Widget _booksList(bool canWrite, bool canOperate) {
     if (_books.isEmpty && _loans.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -815,16 +820,22 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                     if (spot != null && spot.isNotEmpty) spot,
                   ].join(' · '),
                 ),
-                trailing: PopupMenuButton<String>(
-                  onSelected: (action) => _bookAction(action, b),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(value: 'loan', child: Text('Prêter')),
-                    if (canWrite) ...const [
-                      PopupMenuItem(value: 'edit', child: Text('Modifier')),
-                      PopupMenuItem(value: 'retire', child: Text('Retirer')),
-                    ],
-                  ],
-                ),
+                trailing: (canOperate || canWrite)
+                    ? PopupMenuButton<String>(
+                        onSelected: (action) => _bookAction(action, b),
+                        itemBuilder: (_) => [
+                          if (canOperate)
+                            const PopupMenuItem(
+                                value: 'loan', child: Text('Prêter')),
+                          if (canWrite) ...const [
+                            PopupMenuItem(
+                                value: 'edit', child: Text('Modifier')),
+                            PopupMenuItem(
+                                value: 'retire', child: Text('Retirer')),
+                          ],
+                        ],
+                      )
+                    : null,
               ),
             );
           }),
@@ -858,10 +869,12 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                       if (late) 'en retard',
                     ].join(' · '),
                   ),
-                  trailing: TextButton(
-                    onPressed: () => _returnLoan('${loan['id']}'),
-                    child: const Text('Retour'),
-                  ),
+                  trailing: canOperate
+                      ? TextButton(
+                          onPressed: () => _returnLoan('${loan['id']}'),
+                          child: const Text('Retour'),
+                        )
+                      : null,
                 ),
               );
             }),
@@ -870,7 +883,7 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
     );
   }
 
-  Widget _routesList(bool canWrite) {
+  Widget _routesList(bool canWrite, bool canOperate) {
     if (_routes.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -910,24 +923,30 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                 _fmtXof(r['feeXof'] ?? 0),
               ].join(' · '),
             ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (action) => _routeAction(action, r),
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'assign', child: Text('Inscrire un élève')),
-                const PopupMenuItem(value: 'members', child: Text('Retirer un élève')),
-                if (canWrite) ...const [
-                  PopupMenuItem(value: 'edit', child: Text('Modifier')),
-                  PopupMenuItem(value: 'retire', child: Text('Retirer')),
-                ],
-              ],
-            ),
+            trailing: (canOperate || canWrite)
+                ? PopupMenuButton<String>(
+                    onSelected: (action) => _routeAction(action, r),
+                    itemBuilder: (_) => [
+                      if (canOperate) ...const [
+                        PopupMenuItem(
+                            value: 'assign', child: Text('Inscrire un élève')),
+                        PopupMenuItem(
+                            value: 'members', child: Text('Retirer un élève')),
+                      ],
+                      if (canWrite) ...const [
+                        PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                        PopupMenuItem(value: 'retire', child: Text('Retirer')),
+                      ],
+                    ],
+                  )
+                : null,
           ),
         );
       },
     );
   }
 
-  Widget _plansList(bool canWrite) {
+  Widget _plansList(bool canWrite, bool canOperate) {
     if (_plans.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -964,17 +983,23 @@ class _CampusHubScreenState extends ConsumerState<CampusHubScreen>
                   '${p['mealsPerWeek']} repas/sem',
               ].join(' · '),
             ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (action) => _planAction(action, p),
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'subscribe', child: Text('Abonner un élève')),
-                const PopupMenuItem(value: 'members', child: Text('Résilier')),
-                if (canWrite) ...const [
-                  PopupMenuItem(value: 'edit', child: Text('Modifier')),
-                  PopupMenuItem(value: 'retire', child: Text('Retirer')),
-                ],
-              ],
-            ),
+            trailing: (canOperate || canWrite)
+                ? PopupMenuButton<String>(
+                    onSelected: (action) => _planAction(action, p),
+                    itemBuilder: (_) => [
+                      if (canOperate) ...const [
+                        PopupMenuItem(
+                            value: 'subscribe',
+                            child: Text('Abonner un élève')),
+                        PopupMenuItem(value: 'members', child: Text('Résilier')),
+                      ],
+                      if (canWrite) ...const [
+                        PopupMenuItem(value: 'edit', child: Text('Modifier')),
+                        PopupMenuItem(value: 'retire', child: Text('Retirer')),
+                      ],
+                    ],
+                  )
+                : null,
           ),
         );
       },

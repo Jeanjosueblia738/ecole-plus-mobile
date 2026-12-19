@@ -263,6 +263,7 @@ class _AccountantDashboardState extends ConsumerState<AccountantDashboard> {
                     MaterialPageRoute(
                         builder: (_) => const CampusQrScanScreen()))),
             const SizedBox(height: 10),
+            if (!isCashier) ...[
             _ActionTile(
                 icon: Icons.groups_outlined,
                 title: 'Présence personnel',
@@ -283,6 +284,7 @@ class _AccountantDashboardState extends ConsumerState<AccountantDashboard> {
                     MaterialPageRoute(
                         builder: (_) => const PresenceAlertsScreen()))),
             const SizedBox(height: 10),
+            ],
             _ActionTile(
                 icon: Icons.chat_outlined,
                 title: 'Messagerie',

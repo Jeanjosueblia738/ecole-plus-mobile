@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/auth_provider.dart';
-import '../../../core/providers/student_provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/services/students_api_service.dart';
-import '../../grades/ui/bulletin_screen.dart';
 import '../../settings/ui/settings_screen.dart';
 import '../../student/ui/student_form_screen.dart';
 import '../../enrollment/ui/enrollments_list_screen.dart';
@@ -13,10 +11,8 @@ import '../../admin/ui/student_passage_screen.dart';
 import '../../../shared/widgets/workspace_hero.dart';
 import '../../../shared/widgets/school_year_selector.dart';
 import '../../staff/ui/campus_qr_scan_screen.dart';
-import '../../staff/ui/staff_presence_today_screen.dart';
 import '../../campus/ui/campus_hub_screen.dart';
 import '../../logistics/ui/logistics_hub_screen.dart';
-import '../../conseil/ui/conseil_board_screen.dart';
 import '../../messaging/ui/messaging_screen.dart';
 import '../../../core/utils/school_year.dart';
 
@@ -63,40 +59,6 @@ class _SecretaryDashboardState extends ConsumerState<SecretaryDashboard> {
         });
       }
     }
-  }
-
-  Future<void> _openDocuments() async {
-    if (ref.read(studentProvider).isEmpty) {
-      await ref.read(studentProvider.notifier).load();
-    }
-    final students = ref.read(studentProvider);
-    if (!mounted) return;
-    if (students.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Aucun élève disponible')),
-      );
-      return;
-    }
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Bulletins & documents'),
-        children: students
-            .map((s) => SimpleDialogOption(
-                  onPressed: () => Navigator.pop(ctx, s.id),
-                  child: Text('${s.fullName} — ${s.className}'),
-                ))
-            .toList(),
-      ),
-    );
-    if (selected == null || !mounted) return;
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            BulletinScreen(studentId: selected, trimestre: 'T1'),
-      ),
-    );
   }
 
   @override
@@ -254,16 +216,6 @@ class _SecretaryDashboardState extends ConsumerState<SecretaryDashboard> {
                         builder: (_) => const LogisticsHubScreen()))),
             const SizedBox(height: 10),
             _ActionTile(
-                icon: Icons.groups_3_outlined,
-                title: 'Conseil de classe',
-                subtitle: 'Consultation des décisions de classe',
-                color: const Color(0xFF7C3AED),
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const ConseilBoardScreen()))),
-            const SizedBox(height: 10),
-            _ActionTile(
                 icon: Icons.badge_outlined,
                 title: 'Pointage entrée',
                 subtitle: 'QR campus · entrée / sortie',
@@ -274,16 +226,6 @@ class _SecretaryDashboardState extends ConsumerState<SecretaryDashboard> {
                         builder: (_) => const CampusQrScanScreen()))),
             const SizedBox(height: 10),
             _ActionTile(
-                icon: Icons.groups_outlined,
-                title: 'Présence personnel',
-                subtitle: 'Liste des pointages du jour',
-                color: primaryBlue,
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const StaffPresenceTodayScreen()))),
-            const SizedBox(height: 10),
-            _ActionTile(
                 icon: Icons.chat_outlined,
                 title: 'Messagerie',
                 subtitle: 'Communication interne',
@@ -292,13 +234,6 @@ class _SecretaryDashboardState extends ConsumerState<SecretaryDashboard> {
                     context,
                     MaterialPageRoute(
                         builder: (_) => const MessagingScreen()))),
-            const SizedBox(height: 10),
-            _ActionTile(
-                icon: Icons.description_outlined,
-                title: 'Documents',
-                subtitle: 'Bulletins et attestations',
-                color: const Color(0xFF7C3AED),
-                onTap: _openDocuments),
           ]),
         ),
       ),
